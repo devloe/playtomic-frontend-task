@@ -65,17 +65,6 @@ function AuthProvider(props: AuthProviderProps): JSX.Element {
     }
   }, [fetcher, tokens])
 
-  useEffect(() => {
-    if (!tokens?.access) {
-      setCurrentUser(null)
-      return
-    }
-
-    setCurrentUser(undefined)
-
-    void provisionUser()
-  }, [provisionUser, tokens?.access])
-
   const login = useCallback(
     async (credentials: { email: string; password: string }) => {
       const res = await fetcher('POST /v3/auth/login', { data: credentials })
@@ -89,16 +78,46 @@ function AuthProvider(props: AuthProviderProps): JSX.Element {
         refresh: res.data.refreshToken,
         refreshExpiresAt: res.data.refreshTokenExpiresAt,
       }
+
       setTokens(newTokens)
+
+      if(onAuthChange) {
+        onAuthChange(newTokens)
+      }
     },
-    [fetcher],
+    [fetcher, onAuthChange],
   )
 
   // eslint-disable-next-line @typescript-eslint/require-await
   const logout = useCallback(async () => {
       setTokens(null)
       setCurrentUser(null)
-    }, [])
+
+      if(onAuthChange) {
+        onAuthChange(null)
+      }
+    }, [onAuthChange])
+
+  useEffect(() => {
+    if (!tokens?.access) {
+      setCurrentUser(null)
+      return
+    }
+
+    setCurrentUser(undefined)
+
+    void provisionUser()
+  }, [provisionUser, tokens?.access])
+
+  useEffect(() => {
+    if (!initialTokens) return
+
+    void Promise.resolve(initialTokens).then(t => {
+      if (t) {
+        setTokens(t)
+      }
+    })
+  }, [initialTokens])
 
   const value: Auth = {
     tokens,

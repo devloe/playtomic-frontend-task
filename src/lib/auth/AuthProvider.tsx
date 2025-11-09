@@ -1,4 +1,4 @@
-import { createContext, ReactNode, useCallback, useState } from 'react'
+import { createContext, ReactNode, useCallback, useEffect, useState } from 'react'
 import { Auth, AuthInitializeConfig } from './types'
 import { useApiFetcher } from '@/lib/api'
 
@@ -29,6 +29,52 @@ function AuthProvider(props: AuthProviderProps): JSX.Element {
   const fetcher = useApiFetcher()
   const [tokens, setTokens] = useState<Auth['tokens']>(null)
   const [currentUser, setCurrentUser] = useState<Auth['currentUser']>(undefined)
+
+  const provisionUser = useCallback(async () => {
+    if (!tokens?.access) {
+      setCurrentUser(null)
+      return
+    }
+
+    setCurrentUser(undefined) // indica que estamos cargando
+
+    try {
+      const res = await fetcher(
+        'GET /v1/users/me',
+        {},
+        {
+          headers: new Headers({
+            'x-requested-with': 'playtomic-frontend-tech-task',
+            'Authorization': `Bearer ${tokens.access}`,
+          }),
+        }
+      )
+
+      if (!res.ok) {
+        throw new Error(res.data.message || 'Failed to fetch user')
+      }
+
+      setCurrentUser({
+        userId: res.data.userId,
+        name: res.data.displayName,
+        email: res.data.email ?? '',
+      })
+    } catch (err) {
+      console.error('Error provisioning current user', err)
+      setCurrentUser(null) // fail silently
+    }
+  }, [fetcher, tokens])
+
+  useEffect(() => {
+    if (!tokens?.access) {
+      setCurrentUser(null)
+      return
+    }
+
+    setCurrentUser(undefined)
+
+    void provisionUser()
+  }, [provisionUser, tokens?.access])
 
   const login = useCallback(
     async (credentials: { email: string; password: string }) => {

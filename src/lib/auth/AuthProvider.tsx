@@ -1,5 +1,6 @@
-import { createContext, ReactNode, useState } from 'react'
+import { createContext, ReactNode, useCallback, useState } from 'react'
 import { Auth, AuthInitializeConfig } from './types'
+import { useApiFetcher } from '@/lib/api'
 
 interface AuthProviderProps extends AuthInitializeConfig {
   children?: ReactNode
@@ -25,17 +26,33 @@ export const AuthContext = createContext<Auth | undefined>(undefined)
  */
 function AuthProvider(props: AuthProviderProps): JSX.Element {
   const { initialTokens, onAuthChange, children } = props
+  const fetcher = useApiFetcher()
   const [tokens, setTokens] = useState<Auth['tokens']>(null)
   const [currentUser, setCurrentUser] = useState<Auth['currentUser']>(undefined)
 
-  const login =
+  const login = useCallback(
     async (credentials: { email: string; password: string }) => {
+      const res = await fetcher('POST /v3/auth/login', { data: credentials })
+      if (!res.ok) {
+        throw new Error(res.data.message)
+      }
 
-    }
+      const newTokens = {
+        access: res.data.accessToken,
+        accessExpiresAt: res.data.accessTokenExpiresAt,
+        refresh: res.data.refreshToken,
+        refreshExpiresAt: res.data.refreshTokenExpiresAt,
+      }
+      setTokens(newTokens)
+    },
+    [fetcher],
+  )
 
-  const logout = async () => {
-
-  }
+  // eslint-disable-next-line @typescript-eslint/require-await
+  const logout = useCallback(async () => {
+      setTokens(null)
+      setCurrentUser(null)
+    }, [])
 
   const value: Auth = {
     tokens,

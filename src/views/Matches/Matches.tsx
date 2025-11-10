@@ -16,6 +16,8 @@ import Typography from '@mui/material/Typography'
 import Paper from '@mui/material/Paper'
 import { useApiFetcher } from '@/lib/api'
 import { Match } from '@/lib/api-types'
+import { useDownloadMatches } from './useDownloadMatches.tsx'
+import CircularProgress from '@mui/material/CircularProgress'
 
 export interface MatchesProps {
   onLogoutRequest?: () => void
@@ -26,6 +28,7 @@ export function Matches(props: MatchesProps) {
   const [page, setPage] = useState<number>(0)
   const [size, setSize] = useState<number>(10)
   const fetcher = useApiFetcher()
+  const { downloadAllMatches, downloading } = useDownloadMatches()
   const query = useSWR(
     { page, size },
     async ({ page, size }: { page: number; size: number }): Promise<{ matches: Match[]; total: number }> => {
@@ -53,6 +56,17 @@ export function Matches(props: MatchesProps) {
             Logout
           </Button>
         </Stack>
+      </Stack>
+      <Stack direction="row" justifyContent="flex-end" marginBottom={2}>
+        <Button
+          variant="outlined"
+          size="small"
+          startIcon={downloading ? <CircularProgress size={16} /> : <></>}
+          onClick={() => void downloadAllMatches('matches.csv')}
+          disabled={downloading}
+        >
+          {downloading ? 'Downloading...' : 'Download all matches (CSV)'}
+        </Button>
       </Stack>
       <TableContainer component={Paper}>
         <Table sx={{ minWidth: 650 }} aria-label="Matches">

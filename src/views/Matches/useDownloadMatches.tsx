@@ -2,10 +2,31 @@ import { useState, useCallback } from 'react'
 import { useApiFetcher } from '@/lib/api'
 import { Match } from '@/lib/api-types'
 
+/**
+ * Hook to download all tennis matches as a CSV file.
+ *
+ * It fetches paginated matches from the API until all matches are retrieved,
+ * formats the data with friendly headers and dates, and triggers a download
+ * in the browser.
+ *
+ * @returns An object containing:
+ * - `downloadAllMatches`: function to trigger the CSV download
+ * - `downloading`: boolean indicating if a download is in progress
+ */
 export function useDownloadMatches() {
     const fetcher = useApiFetcher()
     const [downloading, setDownloading] = useState(false)
 
+    /**
+     * Fetches all matches and triggers a CSV download in the browser.
+     *
+     * @param fileName The name of the CSV file to generate (e.g., 'matches.csv').
+     *
+     * @throws Will throw an error if any API request fails.
+     * @example
+     * const { downloadAllMatches } = useDownloadMatches()
+     * downloadAllMatches('my-matches.csv')
+     */
     const downloadAllMatches = useCallback(async (fileName: string) => {
         setDownloading(true)
         try {
@@ -14,6 +35,7 @@ export function useDownloadMatches() {
             let pageIndex = 0
             let totalMatches = Infinity
 
+            // Fetch all matches using pagination
             while (allMatches.length < totalMatches) {
                 const res = await fetcher('GET /v1/matches', { page: pageIndex, size: pageSize })
                 if (!res.ok) throw new Error(res.data.message)
@@ -29,6 +51,7 @@ export function useDownloadMatches() {
                 return
             }
 
+            // Format matches for CSV export with friendly column names and dates
             const csvRows = allMatches.map(match => {
                 const startDateObj = new Date(match.startDate)
                 const endDateObj = new Date(match.endDate)
@@ -63,12 +86,14 @@ export function useDownloadMatches() {
                 }
             })
 
+            // Build CSV string
             const headers = Object.keys(csvRows[0]).join(',')
             const csvContent = [
                 headers,
                 ...csvRows.map(row => Object.values(row).map(v => `"${v}"`).join(',')),
             ].join('\n')
 
+            // Trigger download in browser
             const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
             const url = URL.createObjectURL(blob)
             const a = document.createElement('a')

@@ -90,7 +90,7 @@ export function useDownloadMatches() {
             const headers = Object.keys(csvRows[0]).join(',')
             const csvContent = [
                 headers,
-                ...csvRows.map(row => Object.values(row).map(v => `"${v}"`).join(',')),
+                ...csvRows.map(row => Object.values(row).map(v => `"${v.toString()}"`).join(',')),
             ].join('\n')
 
             // Trigger download in browser

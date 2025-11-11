@@ -22,7 +22,6 @@ export function useTokenRefresher({ tokens, fetcher, onUpdate }: UseTokenRefresh
 
     refreshingPromise.current = (async () => {
       try {
-        console.log(111111, oldTokens.refresh);
         const res = await fetcher('POST /v3/auth/refresh', {
           data: { refreshToken: oldTokens.refresh },
         })

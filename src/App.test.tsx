@@ -14,6 +14,12 @@ afterAll(() => {
   server.close()
 })
 
+vi.mock('@/lib/auth/useTokenRefresher', () => ({
+  useTokenRefresher: () => ({
+    refresh: vi.fn(),
+  }),
+}))
+
 describe('anonymous user', () => {
   test('renders a login form', async () => {
     render(<App />)

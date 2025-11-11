@@ -1,6 +1,7 @@
 import { createContext, ReactNode, useCallback, useEffect, useState } from 'react'
 import { Auth, AuthInitializeConfig } from './types'
 import { useApiFetcher } from '@/lib/api'
+import { useTokenRefresher } from '@/lib/auth/useTokenRefresher.ts'
 
 interface AuthProviderProps extends AuthInitializeConfig {
   children?: ReactNode
@@ -29,6 +30,20 @@ function AuthProvider(props: AuthProviderProps): JSX.Element {
   const fetcher = useApiFetcher()
   const [tokens, setTokens] = useState<Auth['tokens']>(null)
   const [currentUser, setCurrentUser] = useState<Auth['currentUser']>(undefined)
+
+  const handleTokenUpdate = useCallback(
+    (newTokens: Auth['tokens'] | null) => {
+      setTokens(newTokens)
+      if(newTokens !== undefined) onAuthChange?.(newTokens)
+    },
+    [onAuthChange],
+  )
+
+  useTokenRefresher({
+    tokens,
+    fetcher,
+    onUpdate: handleTokenUpdate,
+  })
 
   /**
    * Fetches and updates the authenticated user's profile information.
@@ -85,8 +100,9 @@ function AuthProvider(props: AuthProviderProps): JSX.Element {
     } catch (err) {
       console.error('Error provisioning current user', err)
       setCurrentUser(null) // fail silently
+      handleTokenUpdate(null)
     }
-  }, [fetcher, tokens])
+  }, [fetcher, handleTokenUpdate, tokens?.access])
 
   /**
    * Logs in a user by calling the API with credentials.
@@ -106,13 +122,9 @@ function AuthProvider(props: AuthProviderProps): JSX.Element {
         refreshExpiresAt: res.data.refreshTokenExpiresAt,
       }
 
-      setTokens(newTokens)
-
-      if(onAuthChange) {
-        onAuthChange(newTokens)
-      }
+      handleTokenUpdate(newTokens);
     },
-    [fetcher, onAuthChange],
+    [fetcher, handleTokenUpdate],
   )
 
   /**
@@ -121,13 +133,9 @@ function AuthProvider(props: AuthProviderProps): JSX.Element {
    */
   // eslint-disable-next-line @typescript-eslint/require-await
   const logout = useCallback(async () => {
-      setTokens(null)
+      handleTokenUpdate(null)
       setCurrentUser(null)
-
-      if(onAuthChange) {
-        onAuthChange(null)
-      }
-    }, [onAuthChange])
+    }, [handleTokenUpdate])
 
   /**
    * Whenever the tokens change, fetch the current user.
@@ -152,10 +160,10 @@ function AuthProvider(props: AuthProviderProps): JSX.Element {
 
     void Promise.resolve(initialTokens).then(t => {
       if (t) {
-        setTokens(t)
+        handleTokenUpdate(t)
       }
     })
-  }, [initialTokens])
+  }, [handleTokenUpdate, initialTokens])
 
   const value: Auth = {
     tokens,
